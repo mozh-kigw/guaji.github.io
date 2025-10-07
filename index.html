@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>打怪升级游戏</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  
+  <!-- 配置Tailwind自定义颜色和字体 -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#6366F1',
+            secondary: '#EC4899',
+            accent: '#10B981',
+            dark: '#1E293B',
+            light: '#F8FAFC'
+          },
+          fontFamily: {
+            game: ['Rajdhani', 'sans-serif']
+          }
+        }
+      }
+    }
+  </script>
+  
+  <style type="text/tailwindcss">
+    @layer utilities {
+      .content-auto {
+        content-visibility: auto;
+      }
+      .text-shadow {
+        text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      }
+      .card-hover {
+        transition: all 0.3s ease;
+      }
+      .card-hover:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 25px -5px rgba(99, 102, 241, 0.1), 0 8px 10px -6px rgba(99, 102, 241, 0.1);
+      }
+      .btn-cool {
+        transition: all 0.2s ease;
+        position: relative;
+        overflow: hidden;
+      }
+      .btn-cool:after {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -100%;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+        transition: all 0.6s ease;
+      }
+      .btn-cool:hover:after {
+        left: 100%;
+      }
+      .damage-popup {
+        animation: float-up 1s ease-out forwards;
+        position: absolute;
+        font-weight: bold;
+        pointer-events: none;
+        z-index: 50;
+      }
+      @keyframes float-up {
+        0% { opacity: 1; transform: translateY(0); }
+        100% { opacity: 0; transform: translateY(-30px); }
+      }
+      .progress-bar {
+        position: relative;
+        height: 8px;
+        border-radius: 4px;
+        overflow: hidden;
+      }
+      .progress-value {
+        position: absolute;
+        top: 0;
+        left: 0;
+        height: 100%;
+        transition: width 0.3s ease;
+      }
+    }
+  </style>
+  
+  <!-- 添加Google字体 -->
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body class="bg-gradient-to-br from-gray-900 to-dark min-h-screen font-game text-light p-4 md:p-6">
+  <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6">
+    <!-- 主面板 -->
+    <div class="bg-gray-800/50 backdrop-blur-sm rounded-xl shadow-lg p-5 border border-gray-700">
+      <h1 class="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary mb-4 text-shadow">打怪升级游戏</h1>
+      
+      <!-- 属性面板 -->
+      <div class="bg-gray-800/70 rounded-lg p-4 mb-4 border border-gray-700 card-hover">
+        <h2 class="text-xl font-bold text-white mb-3 flex items-center">
+          <i class="fa fa-user-circle mr-2 text-primary"></i>属性面板
+        </h2>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="flex items-center">
+            <span class="text-gray-400 w-20">等级:</span>
+            <span id="level" class="text-white font-semibold">1</span>
+          </div>
+          <div class="flex items-center">
+            <span class="text-gray-400 w-20">经验:</span>
+            <div class="w-full bg-gray-700 rounded-full h-2.5">
+              <div id="expBar" class="bg-gradient-to-r from-primary to-accent h-2.5 rounded-full" style="width: 0%"></div>
+            </div>
+            <span id="expText" class="text-white font-semibold ml-2">0/100</span>
+          </div>
+          <div class="flex items-center">
+            <span class="text-gray-400 w-20">攻击:</span>
+            <span id="attack" class="text-white font-semibold">1</span>
+          </div>
+          <div class="flex items-center">
+            <span class="text-gray-400 w-20">血量:</span>
+            <div class="w-full bg-gray-700 rounded-full h-2.5">
+              <div id="hpBar" class="bg-gradient-to-r from-red-500 to-orange-500 h-2.5 rounded-full" style="width: 100%"></div>
+            </div>
+            <span id="hpText" class="text-white font-semibold ml-2">10/10</span>
+          </div>
+          <div class="flex items-center">
+            <span class="text-gray-400 w-20">暴击率:</span>
+            <span id="critRate" class="text-white font-semibold">5%</span>
+          </div>
+          <div class="flex items-center">
+            <span class="text-gray-400 w-20">暴击伤害:</span>
+            <span id="critDamage" class="text-white font-semibold">150%</span>
+          </div>
+          <div class="flex items-center">
+            <span class="text-gray-400 w-20">金币:</span>
+            <span id="gold" class="text-yellow-400 font-semibold flex items-center">
+              <i class="fa fa-coins mr-1"></i>0
+            </span>
+          </div>
+          <div class="flex items-center">
+            <span class="text-gray-400 w-20">波数:</span>
+            <span id="monsterWave" class="text-white font-semibold">1</span>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 怪物面板 -->
+      <div class="bg-gray-800/70 rounded-lg p-4 mb-4 border border-gray-700 relative overflow-hidden card-hover">
+        <h2 class="text-xl font-bold text-white mb-3 flex items-center">
+          <i class="fa fa-dragon mr-2 text-secondary"></i>当前怪物
+        </h2>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="flex items-center">
+            <span class="text-gray-400 w-20">名称:</span>
+            <span id="monsterName" class="text-white font-semibold">史莱姆</span>
+          </div>
+          <div class="flex items-center">
+            <span class="text-gray-400 w-20">血量:</span>
+            <div class="w-full bg-gray-700 rounded-full h-2.5">
+              <div id="monsterHpBar" class="bg-gradient-to-r from-red-500 to-orange-500 h-2.5 rounded-full" style="width: 100%"></div>
+            </div>
+            <span id="monsterHpText" class="text-white font-semibold ml-2">5/5</span>
+          </div>
+          <div class="flex items-center">
+            <span class="text-gray-400 w-20">攻击:</span>
+            <span id="monsterAttack" class="text-white font-semibold">1</span>
+          </div>
+          <div class="flex items-center">
+            <span class="text-gray-400 w-20">经验:</span>
+            <span id="monsterExp" class="text-green-400 font-semibold">10</span>
+          </div>
+          <div class="flex items-center">
+            <span class="text-gray-400 w-20">金币:</span>
+            <span id="monsterGold" class="text-yellow-400 font-semibold">5</span>
+          </div>
+        </div>
+        <!-- 伤害显示区域 -->
+        <div id="damageDisplay" class="mt-3 font-bold text-xl min-h-[24px]"></div>
+        <button id="attackButton" class="mt-3 w-full bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white py-3 px-4 rounded-lg font-semibold text-lg btn-cool flex items-center justify-center">
+          <i class="fa fa-crosshairs mr-2"></i>攻击
+        </button>
+      </div>
+      
+      <!-- 功能按钮 -->
+      <div class="grid grid-cols-2 gap-3">
+        <button id="upgradeStatsButton" class="bg-gradient-to-r from-primary to-primary/80 hover:from-primary/90 hover:to-primary/70 text-white py-3 px-4 rounded-lg font-semibold btn-cool flex items-center justify-center">
+          <i class="fa fa-plus-circle mr-2"></i>属性升级
+        </button>
+        <button id="shopButton" class="bg-gradient-to-r from-accent to-accent/80 hover:from-accent/90 hover:to-accent/70 text-white py-3 px-4 rounded-lg font-semibold btn-cool flex items-center justify-center">
+          <i class="fa fa-shopping-bag mr-2"></i>商店
+        </button>
+      </div>
+    </div>
+    
+    <!-- 属性升级面板 -->
+    <div id="upgradePanel" class="hidden bg-gray-800/50 backdrop-blur-sm rounded-xl shadow-lg p-5 border border-gray-700">
+      <h2 class="text-xl font-bold text-white mb-4 flex items-center">
+        <i class="fa fa-level-up mr-2 text-primary"></i>属性升级
+      </h2>
+      <div class="space-y-3">
+        <div class="bg-gray-800/70 rounded-lg p-3 border border-gray-700 card-hover">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center">
+              <i class="fa fa-sword text-red-400 mr-2"></i>
+              <span class="text-white">攻击 +1</span>
+            </div>
+            <button id="upgradeAttack" class="bg-primary hover:bg-primary/90 text-white py-2 px-4 rounded-lg font-semibold btn-cool">升级 (10金币)</button>
+          </div>
+        </div>
+        <div class="bg-gray-800/70 rounded-lg p-3 border border-gray-700 card-hover">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center">
+              <i class="fa fa-shield text-blue-400 mr-2"></i>
+              <span class="text-white">血量 +5</span>
+            </div>
+            <button id="upgradeHp" class="bg-primary hover:bg-primary/90 text-white py-2 px-4 rounded-lg font-semibold btn-cool">升级 (10金币)</button>
+          </div>
+        </div>
+        <div class="bg-gray-800/70 rounded-lg p-3 border border-gray-700 card-hover">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center">
+              <i class="fa fa-bolt text-yellow-400 mr-2"></i>
+              <span class="text-white">暴击率 +1%</span>
+            </div>
+            <button id="upgradeCritRate" class="bg-primary hover:bg-primary/90 text-white py-2 px-4 rounded-lg font-semibold btn-cool">升级 (20金币)</button>
+          </div>
+        </div>
+        <div class="bg-gray-800/70 rounded-lg p-3 border border-gray-700 card-hover">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center">
+              <i class="fa fa-bomb text-orange-400 mr-2"></i>
+              <span class="text-white">暴击伤害 +10%</span>
+            </div>
+            <button id="upgradeCritDamage" class="bg-primary hover:bg-primary/90 text-white py-2 px-4 rounded-lg font-semibold btn-cool">升级 (15金币)</button>
+          </div>
+        </div>
+      </div>
+      <button id="closeUpgradePanel" class="mt-4 w-full bg-gray-700 hover:bg-gray-600 text-white py-2 px-4 rounded-lg font-semibold btn-cool">关闭</button>
+    </div>
+    
+    <!-- 商店面板 -->
+    <div id="shopPanel" class="hidden bg-gray-800/50 backdrop-blur-sm rounded-xl shadow-lg p-5 border border-gray-700">
+      <h2 class="text-xl font-bold text-white mb-4 flex items-center">
+        <i class="fa fa-shopping-basket mr-2 text-accent"></i>商店
+      </h2>
+      
+      <h3 class="text-lg font-semibold text-gray-300 mb-2 flex items-center">
+        <i class="fa fa-rocket text-secondary mr-2"></i>提升物品（倍率加成）
+      </h3>
+      <div class="space-y-3 mb-4">
+        <div class="bg-gray-800/70 rounded-lg p-3 border border-gray-700 card-hover">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-white">攻击力提升器</span>
+              <div class="text-sm text-gray-400">当前等级: <span id="attackBoosterLevel">0</span> (+10% 攻击倍率)</div>
+            </div>
+            <button id="buyAttackBooster" class="bg-accent hover:bg-accent/90 text-white py-2 px-4 rounded-lg font-semibold btn-cool">购买 (50金币)</button>
+          </div>
+        </div>
+        <div class="bg-gray-800/70 rounded-lg p-3 border border-gray-700 card-hover">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-white">血量提升器</span>
+              <div class="text-sm text-gray-400">当前等级: <span id="hpBoosterLevel">0</span> (+10% 血量倍率)</div>
+            </div>
+            <button id="buyHpBooster" class="bg-accent hover:bg-accent/90 text-white py-2 px-4 rounded-lg font-semibold btn-cool">购买 (60金币)</button>
+          </div>
+        </div>
+        <div class="bg-gray-800/70 rounded-lg p-3 border border-gray-700 card-hover">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-white">暴击率提升器</span>
+              <div class="text-sm text-gray-400">当前等级: <span id="critBoosterLevel">0</span> (+10% 暴击率倍率)</div>
+            </div>
+            <button id="buyCritBooster" class="bg-accent hover:bg-accent/90 text-white py-2 px-4 rounded-lg font-semibold btn-cool">购买 (75金币)</button>
+          </div>
+        </div>
+        <div class="bg-gray-800/70 rounded-lg p-3 border border-gray-700 card-hover">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-white">暴击伤害提升器</span>
+              <div class="text-sm text-gray-400">当前等级: <span id="critDamageBoosterLevel">0</span> (+10% 暴击伤害倍率)</div>
+            </div>
+            <button id="buyCritDamageBooster" class="bg-accent hover:bg-accent/90 text-white py-2 px-4 rounded-lg font-semibold btn-cool">购买 (80金币)</button>
+          </div>
+        </div>
+      </div>
+      
+      <h3 class="text-lg font-semibold text-gray-300 mb-2 flex items-center">
+        <i class="fa fa-shield text-blue-400 mr-2"></i>装备
+      </h3>
+      <div class="space-y-3">
+        <div class="bg-gray-800/70 rounded-lg p-3 border border-gray-700 card-hover">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-white">铁剑</span>
+              <div class="text-sm text-gray-400">攻击+5</div>
+            </div>
+            <button id="buyIronSword" class="bg-accent hover:bg-accent/90 text-white py-2 px-4 rounded-lg font-semibold btn-cool">购买 (100金币)</button>
+          </div>
+        </div>
+        <div class="bg-gray-800/70 rounded-lg p-3 border border-gray-700 card-hover">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-white">皮甲</span>
+              <div class="text-sm text-gray-400">血量+20</div>
+            </div>
+            <button id="buyLeatherArmor" class="bg-accent hover:bg-accent/90 text-white py-2 px-4 rounded-lg font-semibold btn-cool">购买 (120金币)</button>
+          </div>
+        </div>
+        <div class="bg-gray-800/70 rounded-lg p-3 border border-gray-700 card-hover">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-white">暴击戒指</span>
+              <div class="text-sm text-gray-400">暴击伤害+50%</div>
+            </div>
+            <button id="buyCritRing" class="bg-accent hover:bg-accent/90 text-white py-2 px-4 rounded-lg font-semibold btn-cool">购买 (150金币)</button>
+          </div>
+        </div>
+      </div>
+      
+      <button id="closeShopPanel" class="mt-4 w-full bg-gray-700 hover:bg-gray-600 text-white py-2 px-4 rounded-lg font-semibold btn-cool">关闭</button>
+    </div>
+  </div>
+
+  <!-- 伤害数字容器 -->
+  <div id="damagePopupContainer" class="fixed inset-0 pointer-events-none"></div>
+
+  <script>
+    // 游戏状态
+    const gameState = {
+      level: 1,
+      exp: 0,
+      expToNext: 100,
+      attack: 1,
+      hp: 10,
+      maxHp: 10,
+      critRate: 5,
+      critDamage: 150,
+      gold: 0,
+      monsterWave: 1,
+      attackBoosterLevel: 0,
+      hpBoosterLevel: 0,
+      critBoosterLevel: 0,
+      critDamageBoosterLevel: 0,
+      attackMultiplier: 1,
+      hpMultiplier: 1,
+      critRateMultiplier: 1,
+      critDamageMultiplier: 1,
+      hasIronSword: false,
+      hasLeatherArmor: false,
+      hasCritRing: false
+    };
+    
+    // 提升器基础价格
+    const boosterBasePrices = {
+      attack: 50,
+      hp: 60,
+      critRate: 75,
+      critDamage: 80
+    };
+    
+    // 当前怪物属性
+    let currentMonster = {
+      name: "史莱姆",
+      hp: 5,
+      maxHp: 5,
+      attack: 1,
+      exp: 10,
+      gold: 5
+    };
+    
+    // DOM元素
+    const dom = {
+      level: document.getElementById("level"),
+      exp: document.getElementById("expBar"),
+      expText: document.getElementById("expText"),
+      attack: document.getElementById("attack"),
+      hp: document.getElementById("hpBar"),
+      hpText: document.getElementById("hpText"),
+      critRate: document.getElementById("critRate"),
+      critDamage: document.getElementById("critDamage"),
+      gold: document.getElementById("gold"),
+      monsterWave: document.getElementById("monsterWave"),
+      monsterName: document.getElementById("monsterName"),
+      monsterHp: document.getElementById("monsterHpBar"),
+      monsterHpText: document.getElementById("monsterHpText"),
+      monsterAttack: document.getElementById("monsterAttack"),
+      monsterExp: document.getElementById("monsterExp"),
+      monsterGold: document.getElementById("monsterGold"),
+      attackButton: document.getElementById("attackButton"),
+      upgradeStatsButton: document.getElementById("upgradeStatsButton"),
+      shopButton: document.getElementById("shopButton"),
+      upgradePanel: document.getElementById("upgradePanel"),
+      shopPanel: document.getElementById("shopPanel"),
+      upgradeAttack: document.getElementById("upgradeAttack"),
+      upgradeHp: document.getElementById("upgradeHp"),
+      upgradeCritRate: document.getElementById("upgradeCritRate"),
+      upgradeCritDamage: document.getElementById("upgradeCritDamage"),
+      closeUpgradePanel: document.getElementById("closeUpgradePanel"),
+      closeShopPanel: document.getElementById("closeShopPanel"),
+      attackBoosterLevel: document.getElementById("attackBoosterLevel"),
+      hpBoosterLevel: document.getElementById("hpBoosterLevel"),
+      critBoosterLevel: document.getElementById("critBoosterLevel"),
+      critDamageBoosterLevel: document.getElementById("critDamageBoosterLevel"),
+      buyAttackBooster: document.getElementById("buyAttackBooster"),
+      buyHpBooster: document.getElementById("buyHpBooster"),
+      buyCritBooster: document.getElementById("buyCritBooster"),
+      buyCritDamageBooster: document.getElementById("buyCritDamageBooster"),
+      buyIronSword: document.getElementById("buyIronSword"),
+      buyLeatherArmor: document.getElementById("buyLeatherArmor"),
+      buyCritRing: document.getElementById("buyCritRing"),
+      damageDisplay: document.getElementById("damageDisplay"),
+      damagePopupContainer: document.getElementById("damagePopupContainer")
+    };
+    
+    // 更新UI
+    function updateUI() {
+      // 玩家属性
+      dom.level.textContent = gameState.level;
+      const expPercent = (gameState.exp / gameState.expToNext) * 100;
+      dom.exp.style.width = `${expPercent}%`;
+      dom.expText.textContent = `${gameState.exp}/${gameState.expToNext}`;
+      dom.attack.textContent = Math.floor(gameState.attack * gameState.attackMultiplier);
+      
+      const hpPercent = (gameState.hp / (gameState.maxHp * gameState.hpMultiplier)) * 100;
+      dom.hp.style.width = `${hpPercent}%`;
+      dom.hpText.textContent = `${gameState.hp}/${Math.floor(gameState.maxHp * gameState.hpMultiplier)}`;
+      
+      // 根据血量设置颜色
+      if (hpPercent > 70) {
+        dom.hp.className = "bg-gradient-to-r from-green-500 to-teal-500 h-2.5 rounded-full";
+      } else if (hpPercent > 30) {
+        dom.hp.className = "bg-gradient-to-r from-yellow-500 to-orange-500 h-2.5 rounded-full";
+      } else {
+        dom.hp.className = "bg-gradient-to-r from-red-500 to-orange-500 h-2.5 rounded-full";
+      }
+      
+      dom.critRate.textContent = `${(gameState.critRate * gameState.critRateMultiplier).toFixed(1)}%`;
+      dom.critDamage.textContent = `${Math.floor(gameState.critDamage * gameState.critDamageMultiplier)}%`;
+      dom.gold.textContent = gameState.gold;
+      dom.monsterWave.textContent = gameState.monsterWave;
+      
+      // 怪物属性
+      dom.monsterName.textContent = currentMonster.name;
+      const monsterHpPercent = (currentMonster.hp / currentMonster.maxHp) * 100;
+      dom.monsterHp.style.width = `${monsterHpPercent}%`;
+      dom.monsterHpText.textContent = `${currentMonster.hp}/${currentMonster.maxHp}`;
+      
+      // 根据怪物血量设置颜色
+      if (monsterHpPercent > 70) {
+        dom.monsterHp.className = "bg-gradient-to-r from-green-500 to-teal-500 h-2.5 rounded-full";
+      } else if (monsterHpPercent > 30) {
+        dom.monsterHp.className = "bg-gradient-to-r from-yellow-500 to-orange-500 h-2.5 rounded-full";
+      } else {
+        dom.monsterHp.className = "bg-gradient-to-r from-red-500 to-orange-500 h-2.5 rounded-full";
+      }
+      
+      dom.monsterAttack.textContent = currentMonster.attack;
+      dom.monsterExp.textContent = currentMonster.exp;
+      dom.monsterGold.textContent = currentMonster.gold;
+      
+      // 提升器等级
+      dom.attackBoosterLevel.textContent = gameState.attackBoosterLevel;
+      dom.hpBoosterLevel.textContent = gameState.hpBoosterLevel;
+      dom.critBoosterLevel.textContent = gameState.critBoosterLevel;
+      dom.critDamageBoosterLevel.textContent = gameState.critDamageBoosterLevel;
+      
+      // 计算提升器价格
+      const attackBoosterPrice = Math.floor(boosterBasePrices.attack * Math.pow(1.1, gameState.attackBoosterLevel));
+      const hpBoosterPrice = Math.floor(boosterBasePrices.hp * Math.pow(1.1, gameState.hpBoosterLevel));
+      const critBoosterPrice = Math.floor(boosterBasePrices.critRate * Math.pow(1.1, gameState.critBoosterLevel));
+      const critDamageBoosterPrice = Math.floor(boosterBasePrices.critDamage * Math.pow(1.1, gameState.critDamageBoosterLevel));
+      
+      // 更新按钮状态和价格
+      dom.upgradeAttack.disabled = gameState.gold < 10;
+      dom.upgradeHp.disabled = gameState.gold < 10;
+      dom.upgradeCritRate.disabled = gameState.gold < 20;
+      dom.upgradeCritDamage.disabled = gameState.gold < 15;
+      dom.buyAttackBooster.disabled = gameState.gold < attackBoosterPrice;
+      dom.buyHpBooster.disabled = gameState.gold < hpBoosterPrice;
+      dom.buyCritBooster.disabled = gameState.gold < critBoosterPrice;
+      dom.buyCritDamageBooster.disabled = gameState.gold < critDamageBoosterPrice;
+      dom.buyIronSword.disabled = gameState.gold < 100 || gameState.hasIronSword;
+      dom.buyLeatherArmor.disabled = gameState.gold < 120 || gameState.hasLeatherArmor;
+      dom.buyCritRing.disabled = gameState.gold < 150 || gameState.hasCritRing;
+      
+      // 更新按钮价格文本
+      dom.buyAttackBooster.textContent = `购买 (${attackBoosterPrice}金币)`;
+      dom.buyHpBooster.textContent = `购买 (${hpBoosterPrice}金币)`;
+      dom.buyCritBooster.textContent = `购买 (${critBoosterPrice}金币)`;
+      dom.buyCritDamageBooster.textContent = `购买 (${critDamageBoosterPrice}金币)`;
+      
+      // 更新按钮样式
+      updateButtonStyles();
+    }
+    
+    // 更新按钮样式（禁用状态）
+    function updateButtonStyles() {
+      const buttons = [
+        dom.upgradeAttack, dom.upgradeHp, dom.upgradeCritRate, dom.upgradeCritDamage,
+        dom.buyAttackBooster, dom.buyHpBooster, dom.buyCritBooster, dom.buyCritDamageBooster,
+        dom.buyIronSword, dom.buyLeatherArmor, dom.buyCritRing
+      ];
+      
+      buttons.forEach(button => {
+        if (button.disabled) {
+          button.classList.remove('bg-primary', 'bg-accent', 'hover:bg-primary/90', 'hover:bg-accent/90');
+          button.classList.add('bg-gray-600', 'cursor-not-allowed');
+        } else {
+          button.classList.remove('bg-gray-600', 'cursor-not-allowed');
+          if (button.id.includes('upgrade')) {
+            button.classList.add('bg-primary', 'hover:bg-primary/90');
+          } else {
+            button.classList.add('bg-accent', 'hover:bg-accent/90');
+          }
+        }
+      });
+    }
+    
+    // 显示浮动伤害数字
+    function showDamagePopup(damage, isCritical) {
+      const monsterPanel = document.querySelector('.bg-gray-800\\/70.relative');
+      const rect = monsterPanel.getBoundingClientRect();
+      
+      // 创建伤害数字元素
+      const damageElement = document.createElement('div');
+      damageElement.className = 'damage-popup';
+      damageElement.textContent = damage;
+      
+      // 设置样式和位置
+      if (isCritical) {
+        damageElement.classList.add('text-red-500', 'text-2xl');
+      } else {
+        damageElement.classList.add('text-white', 'text-xl');
+      }
+      
+      // 随机位置，使多个伤害数字不重叠
+      const randomX = Math.random() * 100 - 50;
+      const randomY = Math.random() * 20 - 10;
+      
+      damageElement.style.left = `${rect.left + rect.width/2 + randomX}px`;
+      damageElement.style.top = `${rect.top + rect.height/2 + randomY}px`;
+      
+      // 添加到容器
+      dom.damagePopupContainer.appendChild(damageElement);
+      
+      // 动画结束后移除
+      setTimeout(() => {
+        damageElement.remove();
+      }, 1000);
+    }
+    
+    // 生成新怪物（无限模式）
+    function spawnMonster() {
+      const waveFactor = gameState.monsterWave;
+      const baseHp = 5 + waveFactor * 3;
+      const baseAttack = 1 + Math.floor(waveFactor * 0.5);
+      const baseExp = 10 + waveFactor * 2;
+      const baseGold = 5 + waveFactor * 1;
+      
+      const monsterNames = [
+        "史莱姆", "小蝙蝠", "哥布林", "骷髅兵", "蜘蛛",
+        "狼", "熊", "食人花", "僵尸", "巫师",
+        "骑士", "巨龙", "恶魔", "幽灵", "独眼巨人",
+        "精英史莱姆", "精英哥布林", "精英骷髅", "精英骑士", "魔王"
+      ];
+      const nameIndex = (waveFactor - 1) % monsterNames.length;
+      
+      currentMonster = {
+        name: monsterNames[nameIndex],
+        hp: baseHp,
+        maxHp: baseHp,
+        attack: baseAttack,
+        exp: baseExp,
+        gold: baseGold
+      };
+      
+      updateUI();
+    }
+    
+    // 攻击怪物
+    function attackMonster() {
+      // 添加按钮冷却效果
+      dom.attackButton.disabled = true;
+      dom.attackButton.classList.add('opacity-70');
+      setTimeout(() => {
+        dom.attackButton.disabled = false;
+        dom.attackButton.classList.remove('opacity-70');
+      }, 500);
+      
+      let totalAttack = gameState.attack * gameState.attackMultiplier;
+      if (gameState.hasIronSword) totalAttack += 5;
+
+      const effectiveCritRate = gameState.critRate * gameState.critRateMultiplier;
+      const isCritical = Math.random() * 100 < effectiveCritRate;
+
+      let damage = totalAttack;
+      if (isCritical) {
+        let critMultiplier = (gameState.critDamage / 100) * gameState.critDamageMultiplier;
+        if (gameState.hasCritRing) critMultiplier += 0.5;
+        damage *= critMultiplier;
+      }
+      
+      // 对怪物造成伤害
+      const damageDealt = Math.floor(damage);
+      currentMonster.hp -= damageDealt;
+      
+      // 显示伤害
+      showDamagePopup(damageDealt, isCritical);
+      
+      if (currentMonster.hp <= 0) {
+        defeatMonster();
+      } else {
+        gameState.hp -= currentMonster.attack;
+        if (gameState.hp <= 0) {
+          gameOver();
+        }
+      }
+      
+      updateUI();
+    }
+    
+    // 击败怪物
+    function defeatMonster() {
+      gameState.exp += currentMonster.exp;
+      gameState.gold += currentMonster.gold;
+      
+      checkLevelUp();
+      
+      gameState.monsterWave++;
+      spawnMonster();
+      
+      gameState.hp = Math.min(Math.floor(gameState.maxHp * gameState.hpMultiplier), gameState.hp + Math.floor(gameState.maxHp * gameState.hpMultiplier * 0.2));
+      
+      updateUI();
+    }
+    
+    // 检查升级
+    function checkLevelUp() {
+      while (gameState.exp >= gameState.expToNext) {
+        gameState.exp -= gameState.expToNext;
+        gameState.level++;
+        gameState.expToNext = Math.floor(gameState.expToNext * 1.5);
+        
+        gameState.attack += 1;
+        gameState.maxHp += 5;
+        gameState.hp = Math.floor(gameState.maxHp * gameState.hpMultiplier);
+        gameState.critRate += 0.5;
+        
+        // 显示升级动画
+        showLevelUpEffect();
+      }
+    }
+    
+    // 显示升级效果
+    function showLevelUpEffect() {
+      const levelUpElement = document.createElement('div');
+      levelUpElement.className = 'fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary z-50 animate-bounce';
+      levelUpElement.textContent = `升级到 ${gameState.level} 级！`;
+      document.body.appendChild(levelUpElement);
+      
+      setTimeout(() => {
+        levelUpElement.remove();
+      }, 2000);
+    }
+    
+    // 游戏结束 - 免费复活，不重置怪物血量
+    function gameOver() {
+      gameState.hp = Math.floor(gameState.maxHp * gameState.hpMultiplier);
+      updateUI();
+    }
+    
+    // 重置游戏
+    function resetGame() {
+      gameState.level = 1;
+      gameState.exp = 0;
+      gameState.expToNext = 100;
+      gameState.attack = 1;
+      gameState.hp = 10;
+      gameState.maxHp = 10;
+      gameState.critRate = 5;
+      gameState.critDamage = 150;
+      gameState.gold = 1;
+      gameState.monsterWave = 1;
+      gameState.attackBoosterLevel = 0;
+      gameState.hpBoosterLevel = 0;
+      gameState.critBoosterLevel = 0;
+      gameState.critDamageBoosterLevel = 0;
+      gameState.attackMultiplier = 1;
+      gameState.hpMultiplier = 1;
+      gameState.critRateMultiplier = 1;
+      gameState.critDamageMultiplier = 1;
+      gameState.hasIronSword = false;
+      gameState.hasLeatherArmor = false;
+      gameState.hasCritRing = false;
+      
+      spawnMonster();
+      updateUI();
+    }
+    
+    // 属性升级
+    function upgradeAttack() {
+      if (gameState.gold >= 10) {
+        gameState.gold -= 10;
+        gameState.attack += 1;
+        updateUI();
+      }
+    }
+    
+    function upgradeHp() {
+      if (gameState.gold >= 10) {
+        gameState.gold -= 10;
+        gameState.maxHp += 5;
+        gameState.hp = Math.floor(gameState.maxHp * gameState.hpMultiplier);
+        updateUI();
+      }
+    }
+    
+    function upgradeCritRate() {
+      if (gameState.gold >= 20) {
+        gameState.gold -= 20;
+        gameState.critRate += 1;
+        updateUI();
+      }
+    }
+    
+    function upgradeCritDamage() {
+      if (gameState.gold >= 15) {
+        gameState.gold -= 15;
+        gameState.critDamage += 10;
+        updateUI();
+      }
+    }
+    
+    // 购买商店物品（倍率加成）
+    function buyAttackBooster() {
+      const price = Math.floor(boosterBasePrices.attack * Math.pow(1.5, gameState.attackBoosterLevel));
+      if (gameState.gold >= price) {
+        gameState.gold -= price;
+        gameState.attackBoosterLevel++;
+        gameState.attackMultiplier *= 1.1; // 攻击倍率+10%
+        updateUI();
+      }
+    }
+    
+    function buyHpBooster() {
+      const price = Math.floor(boosterBasePrices.hp * Math.pow(1.5, gameState.hpBoosterLevel));
+      if (gameState.gold >= price) {
+        gameState.gold -= price;
+        gameState.hpBoosterLevel++;
+        gameState.hpMultiplier *= 1.1; // 血量倍率+10%
+        gameState.hp = Math.floor(gameState.maxHp * gameState.hpMultiplier);
+        updateUI();
+      }
+    }
+    
+    function buyCritBooster() {
+      const price = Math.floor(boosterBasePrices.critRate * Math.pow(1.5, gameState.critBoosterLevel));
+      if (gameState.gold >= price) {
+        gameState.gold -= price;
+        gameState.critBoosterLevel++;
+        gameState.critRateMultiplier *= 1.1; // 暴击率倍率+10%
+        updateUI();
+      }
+    }
+    
+    function buyCritDamageBooster() {
+      const price = Math.floor(boosterBasePrices.critDamage * Math.pow(1.5, gameState.critDamageBoosterLevel));
+      if (gameState.gold >= price) {
+        gameState.gold -= price;
+        gameState.critDamageBoosterLevel++;
+        gameState.critDamageMultiplier *= 1.1; // 暴击伤害倍率+10%
+        updateUI();
+      }
+    }
+    
+    function buyIronSword() {
+      if (gameState.gold >= 100 && !gameState.hasIronSword) {
+        gameState.gold -= 100;
+        gameState.hasIronSword = true;
+        updateUI();
+      }
+    }
+    
+    function buyLeatherArmor() {
+      if (gameState.gold >= 120 && !gameState.hasLeatherArmor) {
+        gameState.gold -= 120;
+        gameState.hasLeatherArmor = true;
+        gameState.maxHp += 20;
+        gameState.hp = Math.floor(gameState.maxHp * gameState.hpMultiplier);
+        updateUI();
+      }
+    }
+    
+    function buyCritRing() {
+      if (gameState.gold >= 150 && !gameState.hasCritRing) {
+        gameState.gold -= 150;
+        gameState.hasCritRing = true;
+        updateUI();
+      }
+    }
+    
+    // 事件监听
+    dom.attackButton.addEventListener("click", attackMonster);
+    dom.upgradeStatsButton.addEventListener("click", () => {
+      dom.upgradePanel.classList.remove("hidden");
+      dom.shopPanel.classList.add("hidden");
+    });
+    dom.shopButton.addEventListener("click", () => {
+      dom.shopPanel.classList.remove("hidden");
+      dom.upgradePanel.classList.add("hidden");
+    });
+    dom.closeUpgradePanel.addEventListener("click", () => {
+      dom.upgradePanel.classList.add("hidden");
+    });
+    dom.closeShopPanel.addEventListener("click", () => {
+      dom.shopPanel.classList.add("hidden");
+    });
+    dom.upgradeAttack.addEventListener("click", upgradeAttack);
+    dom.upgradeHp.addEventListener("click", upgradeHp);
+    dom.upgradeCritRate.addEventListener("click", upgradeCritRate);
+    dom.upgradeCritDamage.addEventListener("click", upgradeCritDamage);
+    dom.buyAttackBooster.addEventListener("click", buyAttackBooster);
+    dom.buyHpBooster.addEventListener("click", buyHpBooster);
+    dom.buyCritBooster.addEventListener("click", buyCritBooster);
+    dom.buyCritDamageBooster.addEventListener("click", buyCritDamageBooster);
+    dom.buyIronSword.addEventListener("click", buyIronSword);
+    dom.buyLeatherArmor.addEventListener("click", buyLeatherArmor);
+    dom.buyCritRing.addEventListener("click", buyCritRing);
+    
+    // 初始化游戏
+    resetGame();
+  </script>
+</body>
+</html>
